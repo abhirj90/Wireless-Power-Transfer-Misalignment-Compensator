@@ -1,0 +1,88 @@
+component VariableMutualInductor
+% Variable Mutual Inductor
+% Two galvanically isolated windings with time-varying mutual inductance.
+% Positive winding currents enter p1 and p2 (the dotted terminals).
+% The input M is mutual inductance in henries, not coupling coefficient k.
+%
+% INSTALLATION
+% Save this file in a folder on the MATLAB path. Add a Simscape Component
+% block from Simscape > Utilities, then select this .ssc file in its dialog.
+%
+% CONNECTIONS
+% p1,n1: transmitter winding terminals; p2,n2: receiver winding terminals.
+% Keep the compensation capacitors outside the component on their own sides.
+% Replace both current sources and their MATLAB Function/Integrator feedback.
+% Remove the temporary physical inductor used for the diagnostic test.
+% R1 and R2 are internal winding resistances; do not duplicate them externally.
+% Use one Solver Configuration for the network joined by this component.
+% Retain an Electrical Reference on each galvanically isolated circuit.
+%
+% INPUT
+% Connect M(t) through a Simulink-PS Converter with input unit H.
+% For L1=L2=30e-6 H, use M=k*30e-6 H. No external dM/dt is required.
+% Start with a constant 6e-6 H (k=0.2); then use a continuous position map.
+% Keep abs(M) strictly below sqrt(L1*L2), preferably with a sensible margin.
+% A discontinuous M can cause abrupt currents; do not use abrupt position jumps.
+%
+% FORMULATION
+% lambda1=L1*i1+M*i2, lambda2=L2*i2+M*i1
+% v1=R1*i1+d(lambda1)/dt, v2=R2*i2+d(lambda2)/dt
+% These relations include i2*dM/dt and i1*dM/dt automatically.
+% Prescribed M is a one-way position input; mechanical reaction forces and
+% the corresponding mechanical energy exchange are not separately modeled.
+%
+% VALIDATION STATUS
+% Equations and units checked independently. Not compiled or simulated in
+% MATLAB in the authoring environment. Validate first with constant M against
+% the native Mutual Inductor using matching winding resistances and dot signs.
+
+nodes
+    p1 = foundation.electrical.electrical; % p1
+    n1 = foundation.electrical.electrical; % n1
+    p2 = foundation.electrical.electrical; % p2
+    n2 = foundation.electrical.electrical; % n2
+end
+
+inputs
+    M = {6e-6, 'H'}; % M
+end
+
+parameters
+    L1 = {30e-6, 'H'}; % Tx self-inductance
+    L2 = {30e-6, 'H'}; % Rx self-inductance
+    R1 = {2, 'Ohm'};   % Tx winding resistance
+    R2 = {2, 'Ohm'};   % Rx winding resistance
+end
+
+variables
+    i1 = {0, 'A'};       % Tx winding current
+    i2 = {0, 'A'};       % Rx winding current
+    lambda1 = {0, 'Wb'}; % Tx flux linkage
+    lambda2 = {0, 'Wb'}; % Rx flux linkage
+end
+
+branches
+    i1 : p1.i -> n1.i;
+    i2 : p2.i -> n2.i;
+end
+
+equations
+    assert(L1 > {0, 'H'});
+    assert(L2 > {0, 'H'});
+    assert(R1 >= {0, 'Ohm'});
+    assert(R2 >= {0, 'Ohm'});
+    assert(M*M < L1*L2, 'Require abs(M) < sqrt(L1*L2).');
+
+    lambda1 == L1*i1 + M*i2;
+    lambda2 == L2*i2 + M*i1;
+    p1.v - n1.v == R1*i1 + der(lambda1);
+    p2.v - n2.v == R2*i2 + der(lambda2);
+end
+
+annotations
+    [p1, n1] : Side = left;
+    [p2, n2] : Side = right;
+    M : Side = top;
+end
+
+end
